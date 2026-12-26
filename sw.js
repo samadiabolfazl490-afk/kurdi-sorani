@@ -1,5 +1,5 @@
 /* سرویس‌کار: کش کامل برنامه برای کار آفلاین */
-const CACHE = "kurdi-sorani-v6";
+const CACHE = "kurdi-sorani-v7";
 const ASSETS = [
   "./",
   "./index.html",

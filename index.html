@@ -1321,12 +1321,37 @@ function categoryLabel(w) {
    ============================================================ */
 let voices = [];
 let voicesWarned = false;
+let pendingSpeak = null;
 function refreshVoices() {
   if (!("speechSynthesis" in window)) return;
   try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+  if (voices.length && pendingSpeak) {
+    const p = pendingSpeak;
+    pendingSpeak = null;
+    clearTimeout(p.timer);
+    speakNow(p.text, p.btn);
+  }
 }
 function speechSupported() {
   return ("speechSynthesis" in window) && (typeof window.SpeechSynthesisUtterance !== "undefined");
+}
+function isKurdishVoice(v) {
+  const lang = String(v.lang || "").toLowerCase().replace("_", "-");
+  const name = String(v.name || "") + " " + String(v.voiceURI || "");
+  if (/^(ckb|kmr|ku)(-|$)/.test(lang)) return true;
+  return /kurd|sorani|kurmanji|badini|کورد|سۆرانی|کرمانج|بادینی/i.test(name);
+}
+function pickKurdishVoice() {
+  const list = voices.filter(isKurdishVoice);
+  if (!list.length) return null;
+  const rank = function (v) {
+    const lang = String(v.lang || "").toLowerCase().replace("_", "-");
+    if (/^ckb/.test(lang)) return 0;
+    if (/^kmr/.test(lang)) return 1;
+    if (/^ku/.test(lang)) return 2;
+    return 3;
+  };
+  return list.slice().sort(function (a, b) { return rank(a) - rank(b); })[0];
 }
 function speak(text, btn) {
   if (!speechSupported()) {
@@ -1335,19 +1360,40 @@ function speak(text, btn) {
   }
   try {
     refreshVoices();
+    if (!voices.length) {
+      /* برخی مرورگرها فهرست صداها را با کمی تأخیر می‌آورند؛ کمی صبر می‌کنیم. */
+      if (pendingSpeak) clearTimeout(pendingSpeak.timer);
+      pendingSpeak = {
+        text: text,
+        btn: btn,
+        timer: setTimeout(function () {
+          const p = pendingSpeak;
+          pendingSpeak = null;
+          if (p) speakNow(p.text, p.btn);
+        }, 900)
+      };
+      return;
+    }
+    speakNow(text, btn);
+  } catch (e) {
+    toast("تلفظ صوتی در این مرورگر در دسترس نیست.");
+  }
+}
+function speakNow(text, btn) {
+  try {
     const synth = window.speechSynthesis;
     synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
-    const pick = voices.find(function (v) { return /^ckb/i.test(v.lang); }) ||
-      voices.find(function (v) { return /^ku/i.test(v.lang); }) ||
-      voices.find(function (v) { return /^ar[-_]IQ/i.test(v.lang); }) ||
-      voices.find(function (v) { return /^ar/i.test(v.lang); });
-    if (pick) { u.voice = pick; u.lang = pick.lang; }
-    else {
-      u.lang = "ar-IQ";
-      if (voices.length && !voicesWarned) {
+    const pick = pickKurdishVoice();
+    if (pick) {
+      u.voice = pick;
+      u.lang = pick.lang || "ckb";
+    } else {
+      /* صدای عربی را زورکی انتخاب نمی‌کنیم؛ موتور پیش‌فرض گوشی با زبان کردی امتحان می‌کند. */
+      u.lang = "ckb";
+      if (!voicesWarned) {
         voicesWarned = true;
-        toast("مرورگر صدای کردی ندارد؛ تلفظ با صدای عربی خوانده می‌شود و ممکن است دقیق نباشد.");
+        toast("صدای کردی روی این گوشی پیدا نشد. برنامه صدای عربی را انتخاب نمی‌کند؛ یک موتور صوتی کردی را در تنظیمات گوشی نصب و انتخاب کن.");
       }
     }
     u.rate = 0.78;
