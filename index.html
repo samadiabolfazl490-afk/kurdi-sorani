@@ -1339,6 +1339,7 @@ function isKurdishVoice(v) {
   const lang = String(v.lang || "").toLowerCase().replace("_", "-");
   const name = String(v.name || "") + " " + String(v.voiceURI || "");
   if (/^(ckb|kmr|ku)(-|$)/.test(lang)) return true;
+  if (/voxsherpa|homam/i.test(name)) return true;
   return /kurd|sorani|kurmanji|badini|کورد|سۆرانی|کرمانج|بادینی/i.test(name);
 }
 function pickKurdishVoice() {
@@ -1346,10 +1347,12 @@ function pickKurdishVoice() {
   if (!list.length) return null;
   const rank = function (v) {
     const lang = String(v.lang || "").toLowerCase().replace("_", "-");
-    if (/^ckb/.test(lang)) return 0;
-    if (/^kmr/.test(lang)) return 1;
-    if (/^ku/.test(lang)) return 2;
-    return 3;
+    const name = String(v.name || "") + " " + String(v.voiceURI || "");
+    if (/voxsherpa|homam/i.test(name)) return 0;
+    if (/^ckb/.test(lang)) return 1;
+    if (/^kmr/.test(lang)) return 2;
+    if (/^ku/.test(lang)) return 3;
+    return 4;
   };
   return list.slice().sort(function (a, b) { return rank(a) - rank(b); })[0];
 }
