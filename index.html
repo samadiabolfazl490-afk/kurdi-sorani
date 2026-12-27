@@ -41,6 +41,7 @@
 .tts-row{display:flex;gap:8px;flex-wrap:wrap}
 .tts-row>*{flex:1 1 140px;min-width:0}
 .tts-online{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border)}
+.ktts-icon{float:right;width:40px;height:40px;border-radius:10px;margin:0 0 4px 10px}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{
@@ -632,7 +633,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 <footer class="footer">
   <div class="container footer-inner">
     <p><strong>کوردیی سۆرانی</strong> — یادگیری آفلاین کردی سورانی برای فارسی‌زبانان.</p>
-    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۴</span></p>
+    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۵</span></p>
   </div>
 </footer>
 
@@ -643,15 +644,23 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
       <button type="button" class="icon-btn" id="voiceClose" aria-label="بستن">×</button>
     </div>
     <div class="tts-online">
+      <label class="modal-label">صدای کردی گوشی با برنامهٔ Kurdish TTS (KTTS)</label>
+      <p class="modal-note"><img class="ktts-icon" src="data:image/png;base64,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" alt="Kurdish TTS">اگر گوشی صدای کردی ندارد، این برنامهٔ رایگان را نصب کن. برنامهٔ ما صدا را از آن می‌گیرد و کردی را آفلاین می‌خواند.</p>
+      <div class="modal-actions">
+        <a class="btn btn-primary btn-sm" href="https://play.google.com/store/apps/details?id=tech.gigant.kurdish_tts" target="_blank" rel="noopener">نصب Kurdish TTS از گوگل‌پلی</a>
+      </div>
+      <p class="modal-note">بعد از نصب: تنظیمات گوشی ← زبان و ورودی ← تبدیل متن به گفتار ← موتور ترجیحی ← Kurdish TTS. سپس اینجا «دوباره جستجو» را بزن.</p>
+    </div>
+    <div class="tts-online">
       <label class="modal-label" for="ttsKey">صدای کردیش TTS (آنلاین)</label>
       <p class="modal-note">این صدا از سایت kurdishtts.com می‌آید و کردی را طبیعی می‌خواند، ولی به اینترنت نیاز دارد. کلید رایگان را از kurdishtts.com بگیر: وارد حساب شو ← Settings ← API ← ساخت کلید. بعد کلید را اینجا بگذار و ذخیره کن.</p>
       <div class="tts-row">
         <input class="modal-select" id="ttsKey" type="password" placeholder="کلید API را اینجا بگذار" autocomplete="off" spellcheck="false">
         <select class="modal-select" id="ttsVoice" aria-label="نوع صدای کردیش">
-          <option value="sorani_986">صدای زن ۱</option>
-          <option value="sorani_993">صدای زن ۲</option>
-          <option value="sorani_1">صدای مرد ۱</option>
-          <option value="sorani_2">صدای مرد ۲</option>
+          <option value="sorani_85">صدای ۱ (رایگان)</option>
+          <option value="sorani_214">صدای ۲ (رایگان)</option>
+          <option value="sorani_1">صدای ۳ (رایگان)</option>
+          <option value="sorani_986">صدای ۴ (رایگان)</option>
         </select>
       </div>
       <div class="modal-actions">
@@ -1437,6 +1446,7 @@ function isKurdishVoice(v) {
   const name = String(v.name || "") + " " + String(v.voiceURI || "");
   if (/^(ckb|kmr|ku)(-|$)/.test(lang)) return true;
   if (/voxsherpa|homam/i.test(name)) return true;
+  if (/ktts|gigant|kurdish tts/i.test(name)) return true;
   return /kurd|sorani|kurmanji|badini|کورد|سۆرانی|کرمانج|بادینی/i.test(name);
 }
 function selectedVoice() {
@@ -1491,6 +1501,7 @@ function pickKurdishVoice() {
   const rank = function (v) {
     const lang = String(v.lang || "").toLowerCase().replace("_", "-");
     const name = String(v.name || "") + " " + String(v.voiceURI || "");
+    if (/ktts|gigant|kurdish tts/i.test(name)) return 0;
     if (/^ckb/.test(lang)) return 0;
     if (/^kmr/.test(lang)) return 1;
     if (/^ku/.test(lang)) return 2;
@@ -1520,7 +1531,7 @@ function speakOnline(text, btn) {
   fetch(TTS_PROXY, {
     method: "POST",
     headers: { "content-type": "application/json", "x-api-key": state.ttsKey.trim() },
-    body: JSON.stringify({ text: text, speaker_id: state.ttsVoice || "sorani_986" })
+    body: JSON.stringify({ text: text, speaker_id: state.ttsVoice || "sorani_85" })
   }).then(function (r) {
     const ct = r.headers.get("content-type") || "";
     if (!r.ok || ct.indexOf("audio") !== 0) {
@@ -1539,16 +1550,20 @@ function speakOnline(text, btn) {
   }).catch(function (err) {
     clean();
     const st = err && err.status;
-    if (st === 401 || st === 403) toast("کلید کردیش TTS درست نیست. کلید را از kurdishtts.com دوباره بگیر و در پنجرهٔ صدا بگذار.");
+    if (st === 401) toast("کلید کردیش TTS قبول نشد. مطمئن شو کلید «TTS» را کپی کرده‌ای، نه کلید STT، و بدون فاصله در پنجرهٔ صدا گذاشته‌ای.");
+    else if (st === 403) toast("کردیش TTS اجازه نداد. کلید TTS را چک کن. اگر درست بود، صداهای دیگر را امتحان کن.");
     else if (st === 402 || st === 429) toast("سهم رایگان کردیش TTS تمام شد.");
-    else if (st === 400) toast("این متن را کردیش TTS نتوانست بخواند.");
+    else if (st === 400) toast("کردیش TTS این متن یا صدا را نپذیرفت. کمی بعد دوباره امتحان کن.");
     else toast("به کردیش TTS وصل نشدم. اینترنت را چک کن و دوباره امتحان کن.");
   });
 }
 function refreshTtsStatus() {
   const input = $("#ttsKey"), sel = $("#ttsVoice"), status = $("#ttsStatus");
   if (input) input.value = state.ttsKey || "";
-  if (sel) sel.value = state.ttsVoice || "sorani_986";
+  if (sel) {
+    sel.value = state.ttsVoice || "sorani_85";
+    if (sel.value !== (state.ttsVoice || "sorani_85")) sel.value = "sorani_85";
+  }
   if (status) status.textContent = onlineTtsReady()
     ? "کلید ذخیره شد. برنامه حالا کردی را با صدای کردیش TTS می‌خواند."
     : "کلیدی ذخیره نشده؛ برنامه از صدای گوشی استفاده می‌کند.";
@@ -2454,9 +2469,10 @@ function init() {
     speak("سڵاو، چۆنی؟", null);
   });
   const ttsSave = $("#ttsSave"), ttsClear = $("#ttsClear"), ttsKey = $("#ttsKey"), ttsVoice = $("#ttsVoice");
+  const cleanKey = function (s) { return String(s || "").replace(/[\s\u200b\u200c\u200d\u200e\u200f\u2066-\u2069]/g, ""); };
   if (ttsSave && ttsKey) ttsSave.addEventListener("click", function () {
-    state.ttsKey = ttsKey.value.trim();
-    if (ttsVoice) state.ttsVoice = ttsVoice.value || "sorani_986";
+    state.ttsKey = cleanKey(ttsKey.value);
+    if (ttsVoice) state.ttsVoice = ttsVoice.value || "sorani_85";
     saveState();
     refreshTtsStatus();
     toast(onlineTtsReady() ? "کلید ذخیره شد. حالا «امتحان صدا» را بزن." : "کلید خالی است.");
@@ -2468,7 +2484,7 @@ function init() {
     toast("کلید حذف شد. برنامه دوباره از صدای گوشی استفاده می‌کند.");
   });
   if (ttsVoice) ttsVoice.addEventListener("change", function () {
-    state.ttsVoice = ttsVoice.value || "sorani_986";
+    state.ttsVoice = ttsVoice.value || "sorani_85";
     saveState();
   });
   refreshTtsStatus();
