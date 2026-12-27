@@ -1,5 +1,5 @@
 /* سرویس‌کار: کش کامل برنامه برای کار آفلاین */
-const CACHE = "kurdi-sorani-v10";
+const CACHE = "kurdi-sorani-v11";
 const ASSETS = [
   "./",
   "./index.html",
@@ -10,10 +10,19 @@ const ASSETS = [
   "./apple-touch-icon.png"
 ];
 
+self.addEventListener("message", function (event) {
+  if (event.data === "SKIP_WAITING") self.skipWaiting();
+});
+
 self.addEventListener("install", function (event) {
   event.waitUntil(
     caches.open(CACHE)
-      .then(function (cache) { return cache.addAll(ASSETS); })
+      .then(function (cache) {
+        /* از حافظهٔ موقت مرورگر رد شو تا نسخهٔ تازه گرفته شود. */
+        return cache.addAll(ASSETS.map(function (u) {
+          return new Request(u, { cache: "reload" });
+        }));
+      })
       .then(function () { return self.skipWaiting(); })
   );
 });
@@ -37,25 +46,20 @@ self.addEventListener("fetch", function (event) {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  /* صفحه‌ها: نسخهٔ کش‌شده فوراً برمی‌گردد و نسخهٔ تازه در پس‌زمینه گرفته می‌شود.
-     پس برنامه حتی بدون اینترنت هم باز می‌شود. */
+  /* صفحه‌ها: اول شبکه، بعد کش. پس نسخهٔ تازه فوراً دیده می‌شود
+     و بدون اینترنت نسخهٔ کش‌شده باز می‌شود. */
   if (event.request.mode === "navigate") {
     event.respondWith(
-      caches.open(CACHE).then(function (cache) {
-        return cache.match("./index.html").then(function (cached) {
-          const network = fetch(event.request).then(function (response) {
-            if (isHtml(response)) cache.put("./index.html", response.clone());
-            return response;
-          }).catch(function () { return null; });
-          if (cached) {
-            event.waitUntil(network.catch(function () {}));
-            return cached;
-          }
-          return network.then(function (response) {
-            if (response && isHtml(response)) return response;
-            return cache.match("./").then(function (root) {
-              return root || new Response("برنامه آفلاین است.", { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
-            });
+      fetch(event.request.url, { cache: "no-store" }).then(function (response) {
+        if (isHtml(response)) {
+          const copy = response.clone();
+          caches.open(CACHE).then(function (cache) { cache.put("./index.html", copy); });
+        }
+        return response;
+      }).catch(function () {
+        return caches.open(CACHE).then(function (cache) {
+          return cache.match("./index.html").then(function (cached) {
+            return cached || cache.match("./") || new Response("برنامه آفلاین است.", { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
           });
         });
       })

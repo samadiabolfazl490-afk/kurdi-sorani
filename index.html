@@ -629,7 +629,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 <footer class="footer">
   <div class="container footer-inner">
     <p><strong>کوردیی سۆرانی</strong> — یادگیری آفلاین کردی سورانی برای فارسی‌زبانان.</p>
-    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود.</p>
+    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۱</span></p>
   </div>
 </footer>
 
@@ -2375,9 +2375,31 @@ function init() {
   try { if (!location.hash) history.replaceState(null, "", "#/home"); } catch (e) { /* بی‌اهمیت */ }
   renderRoute();
   function registerSW() {
-    if ("serviceWorker" in navigator && /^https?:$/.test(location.protocol)) {
-      navigator.serviceWorker.register("./sw.js").catch(function () { /* آفلاین بدون SW هم کار می‌کند */ });
-    }
+    if (!("serviceWorker" in navigator) || !/^https?:$/.test(location.protocol)) return;
+    let reloading = false;
+    const askUpdate = function (worker) {
+      if (!worker) return;
+      if (window.confirm("نسخهٔ جدید برنامه آماده است. از الان به‌روزرسانی شود؟")) {
+        reloading = true;
+        worker.postMessage("SKIP_WAITING");
+      }
+    };
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (reloading) { reloading = false; location.reload(); }
+    });
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(function (reg) {
+      if (reg.waiting && navigator.serviceWorker.controller) askUpdate(reg.waiting);
+      reg.addEventListener("updatefound", function () {
+        const nw = reg.installing;
+        if (!nw) return;
+        nw.addEventListener("statechange", function () {
+          if (nw.state === "installed" && navigator.serviceWorker.controller) askUpdate(nw);
+        });
+      });
+      const check = function () { reg.update().catch(function () {}); };
+      check();
+      document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+    }).catch(function () { /* آفلاین بدون SW هم کار می‌کند */ });
   }
   if (document.readyState === "complete") registerSW(); else window.addEventListener("load", registerSW);
 }
