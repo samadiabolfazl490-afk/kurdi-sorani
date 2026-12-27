@@ -1348,11 +1348,12 @@ function pickKurdishVoice() {
   const rank = function (v) {
     const lang = String(v.lang || "").toLowerCase().replace("_", "-");
     const name = String(v.name || "") + " " + String(v.voiceURI || "");
-    if (/voxsherpa|homam/i.test(name)) return 0;
-    if (/^ckb/.test(lang)) return 1;
-    if (/^kmr/.test(lang)) return 2;
-    if (/^ku/.test(lang)) return 3;
-    return 4;
+    if (/^ckb/.test(lang)) return 0;
+    if (/^kmr/.test(lang)) return 1;
+    if (/^ku/.test(lang)) return 2;
+    if (/kurd|sorani|kurmanji|badini|کورد|سۆرانی|کرمانج|بادینی/i.test(name)) return 3;
+    if (/voxsherpa|homam/i.test(name)) return 4;
+    return 5;
   };
   return list.slice().sort(function (a, b) { return rank(a) - rank(b); })[0];
 }
