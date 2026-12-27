@@ -629,7 +629,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 <footer class="footer">
   <div class="container footer-inner">
     <p><strong>کوردیی سۆرانی</strong> — یادگیری آفلاین کردی سورانی برای فارسی‌زبانان.</p>
-    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۱</span></p>
+    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۲</span></p>
   </div>
 </footer>
 
@@ -639,7 +639,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
       <h2 id="voiceModalTitle">انتخاب صدا</h2>
       <button type="button" class="icon-btn" id="voiceClose" aria-label="بستن">×</button>
     </div>
-    <p class="modal-note">صدایی که برای خواندن کردی استفاده می‌شود را اینجا انتخاب کن. اگر «خودکار» را بگذاری، برنامه خودش بهترین صدای کردی روی گوشی را برمی‌دارد.</p>
+    <p class="modal-note" id="voiceNote">صدایی که برای خواندن کردی استفاده می‌شود را اینجا انتخاب کن. اگر «خودکار» را بگذاری، برنامه خودش بهترین صدای کردی روی گوشی را برمی‌دارد.</p>
     <label class="modal-label" for="voiceSelect">صدا</label>
     <select id="voiceSelect" class="modal-select"></select>
     <div class="modal-actions">
@@ -1353,16 +1353,46 @@ function categoryLabel(w) {
    ============================================================ */
 let voices = [];
 let voicesWarned = false;
+let voicePollTimer = null;
+let voicePollDone = false;
 let pendingSpeak = null;
+const VOICE_NOTE = "صدایی که برای خواندن کردی استفاده می‌شود را اینجا انتخاب کن. اگر «خودکار» را بگذاری، برنامه خودش بهترین صدای کردی روی گوشی را برمی‌دارد.";
 function refreshVoices() {
   if (!("speechSynthesis" in window)) return;
-  try { voices = window.speechSynthesis.getVoices() || []; } catch (e) { voices = []; }
+  let list = [];
+  try { list = window.speechSynthesis.getVoices() || []; } catch (e) { list = []; }
+  const changed = list.length !== voices.length;
+  voices = list;
   if (voices.length && pendingSpeak) {
     const p = pendingSpeak;
     pendingSpeak = null;
     clearTimeout(p.timer);
     speakNow(p.text, p.btn);
   }
+  if (changed) {
+    const vm = $("#voiceModal");
+    if (vm && !vm.hidden) populateVoiceSelect();
+  }
+}
+/* برخی گوشی‌ها فهرست صداها را با تأخیر می‌دهند؛ چند بار امتحان می‌کنیم. */
+function startVoicePolling() {
+  if (!speechSupported()) return;
+  refreshVoices();
+  if (voices.length) { voicePollDone = true; return; }
+  voicePollDone = false;
+  let tries = 0;
+  if (voicePollTimer) clearInterval(voicePollTimer);
+  voicePollTimer = setInterval(function () {
+    tries++;
+    refreshVoices();
+    if (voices.length || tries >= 24) {
+      clearInterval(voicePollTimer);
+      voicePollTimer = null;
+      voicePollDone = true;
+      const vm = $("#voiceModal");
+      if (vm && !vm.hidden) populateVoiceSelect();
+    }
+  }, 500);
 }
 function speechSupported() {
   return ("speechSynthesis" in window) && (typeof window.SpeechSynthesisUtterance !== "undefined");
@@ -1385,10 +1415,18 @@ function populateVoiceSelect() {
   const sel = $("#voiceSelect");
   if (!sel) return;
   refreshVoices();
+  const note = $("#voiceNote");
   let html = "";
   if (!voices.length) {
-    html = '<option value="">هیچ صدایی روی این گوشی پیدا نشد</option>';
+    if (!voicePollDone && !voicePollTimer) startVoicePolling();
+    html = voicePollDone
+      ? '<option value="">هیچ صدایی روی این گوشی پیدا نشد</option>'
+      : '<option value="">در حال جستجوی صداهای گوشی…</option>';
+    if (note) note.textContent = voicePollDone
+      ? "مرورگر هیچ صدایی پیدا نکرد. در فایرفاکس، صداها از موتور صوتی گوشی می‌آیند: تنظیمات گوشی → تبدیل متن به گفتار (Text-to-speech) → موتور صوتی و زبان را نصب و فعال کن. بعد فایرفاکس را ببند و دوباره باز کن."
+      : "کمی صبر کن؛ دنبال صداهای گوشی می‌گردم…";
   } else {
+    if (note) note.textContent = VOICE_NOTE;
     const kurd = voices.filter(isKurdishVoice);
     const others = voices.filter(function (v) { return !isKurdishVoice(v); });
     const opt = function (v) {
@@ -2312,13 +2350,17 @@ function init() {
     });
   }
   const voiceTest = $("#voiceTest");
-  if (voiceTest) voiceTest.addEventListener("click", function () { speak("سڵاو، چۆنی؟", null); });
+  if (voiceTest) voiceTest.addEventListener("click", function () {
+    refreshVoices();
+    if (!voices.length) startVoicePolling();
+    speak("سڵاو، چۆنی؟", null);
+  });
   const voiceClose = $("#voiceClose"), voiceCloseBtn = $("#voiceCloseBtn");
   if (voiceClose) voiceClose.addEventListener("click", closeVoice);
   if (voiceCloseBtn) voiceCloseBtn.addEventListener("click", closeVoice);
   if (voiceModal) voiceModal.addEventListener("click", function (e) { if (e.target === voiceModal) closeVoice(); });
   if (speechSupported()) {
-    refreshVoices();
+    startVoicePolling();
     try { window.speechSynthesis.addEventListener("voiceschanged", refreshVoices); } catch (e) { /* بی‌اهمیت */ }
   }
   const input = $("#globalSearch"), clear = $("#searchClear"), panel = $("#searchResults");
