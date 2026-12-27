@@ -629,7 +629,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 <footer class="footer">
   <div class="container footer-inner">
     <p><strong>کوردیی سۆرانی</strong> — یادگیری آفلاین کردی سورانی برای فارسی‌زبانان.</p>
-    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۲</span></p>
+    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۳</span></p>
   </div>
 </footer>
 
@@ -644,6 +644,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
     <select id="voiceSelect" class="modal-select"></select>
     <div class="modal-actions">
       <button type="button" class="btn btn-primary" id="voiceTest">امتحان صدا</button>
+      <button type="button" class="btn btn-outline" id="voiceRetry" hidden>دوباره جستجو</button>
       <button type="button" class="btn btn-outline" id="voiceCloseBtn">بستن</button>
     </div>
   </div>
@@ -1375,6 +1376,15 @@ function refreshVoices() {
   }
 }
 /* برخی گوشی‌ها فهرست صداها را با تأخیر می‌دهند؛ چند بار امتحان می‌کنیم. */
+function wakeSpeechEngine() {
+  /* در بعضی مرورگرها فهرست صداها فقط بعد از اولین درخواست گفتار پر می‌شود. */
+  try {
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    window.speechSynthesis.speak(u);
+    window.speechSynthesis.cancel();
+  } catch (e) { /* بی‌اهمیت */ }
+}
 function startVoicePolling() {
   if (!speechSupported()) return;
   refreshVoices();
@@ -1382,6 +1392,7 @@ function startVoicePolling() {
   voicePollDone = false;
   let tries = 0;
   if (voicePollTimer) clearInterval(voicePollTimer);
+  wakeSpeechEngine();
   voicePollTimer = setInterval(function () {
     tries++;
     refreshVoices();
@@ -1416,16 +1427,23 @@ function populateVoiceSelect() {
   if (!sel) return;
   refreshVoices();
   const note = $("#voiceNote");
+  const retry = $("#voiceRetry");
   let html = "";
   if (!voices.length) {
     if (!voicePollDone && !voicePollTimer) startVoicePolling();
-    html = voicePollDone
+    const done = voicePollDone;
+    const supported = speechSupported();
+    html = done
       ? '<option value="">هیچ صدایی روی این گوشی پیدا نشد</option>'
       : '<option value="">در حال جستجوی صداهای گوشی…</option>';
-    if (note) note.textContent = voicePollDone
-      ? "مرورگر هیچ صدایی پیدا نکرد. در فایرفاکس، صداها از موتور صوتی گوشی می‌آیند: تنظیمات گوشی → تبدیل متن به گفتار (Text-to-speech) → موتور صوتی و زبان را نصب و فعال کن. بعد فایرفاکس را ببند و دوباره باز کن."
+    if (note) note.textContent = done
+      ? (supported
+        ? "مرورگر جواب داد، ولی هیچ صدایی معرفی نکرد. دلیلش معمولاً این است که موتور صوتی گوشی (تبدیل متن به گفتار) خاموش است یا زبان کردی روی آن نصب نیست. این را امتحان کن: تنظیمات گوشی ← تبدیل متن به گفتار ← موتور صوتی را فعال کن و زبان‌ها را نصب کن. بعد فایرفاکس را کامل ببند و باز کن و «دوباره جستجو» را بزن. اگر درست نشد، اپ را در Chrome باز کن."
+        : "این مرورگر از تلفظ صوتی پشتیبانی نمی‌کند. اپ را در Firefox جدید یا Chrome باز کن.")
       : "کمی صبر کن؛ دنبال صداهای گوشی می‌گردم…";
+    if (retry) retry.hidden = !(done && supported);
   } else {
+    if (retry) retry.hidden = true;
     if (note) note.textContent = VOICE_NOTE;
     const kurd = voices.filter(isKurdishVoice);
     const others = voices.filter(function (v) { return !isKurdishVoice(v); });
@@ -2354,6 +2372,13 @@ function init() {
     refreshVoices();
     if (!voices.length) startVoicePolling();
     speak("سڵاو، چۆنی؟", null);
+  });
+  const voiceRetry = $("#voiceRetry");
+  if (voiceRetry) voiceRetry.addEventListener("click", function () {
+    if (voicePollTimer) { clearInterval(voicePollTimer); voicePollTimer = null; }
+    voicePollDone = false;
+    try { window.speechSynthesis.cancel(); } catch (e) { /* بی‌اهمیت */ }
+    populateVoiceSelect();
   });
   const voiceClose = $("#voiceClose"), voiceCloseBtn = $("#voiceCloseBtn");
   if (voiceClose) voiceClose.addEventListener("click", closeVoice);
