@@ -38,6 +38,9 @@
   --shadow:0 14px 36px rgba(0,0,0,.28); --shadow-sm:0 4px 14px rgba(0,0,0,.2);
 }
 [hidden]{display:none!important}
+.tts-row{display:flex;gap:8px;flex-wrap:wrap}
+.tts-row>*{flex:1 1 140px;min-width:0}
+.tts-online{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--border)}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{
@@ -629,7 +632,7 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 <footer class="footer">
   <div class="container footer-inner">
     <p><strong>کوردیی سۆرانی</strong> — یادگیری آفلاین کردی سورانی برای فارسی‌زبانان.</p>
-    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۳</span></p>
+    <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود. <span>نسخهٔ ۱۴</span></p>
   </div>
 </footer>
 
@@ -639,6 +642,25 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
       <h2 id="voiceModalTitle">انتخاب صدا</h2>
       <button type="button" class="icon-btn" id="voiceClose" aria-label="بستن">×</button>
     </div>
+    <div class="tts-online">
+      <label class="modal-label" for="ttsKey">صدای کردیش TTS (آنلاین)</label>
+      <p class="modal-note">این صدا از سایت kurdishtts.com می‌آید و کردی را طبیعی می‌خواند، ولی به اینترنت نیاز دارد. کلید رایگان را از kurdishtts.com بگیر: وارد حساب شو ← Settings ← API ← ساخت کلید. بعد کلید را اینجا بگذار و ذخیره کن.</p>
+      <div class="tts-row">
+        <input class="modal-select" id="ttsKey" type="password" placeholder="کلید API را اینجا بگذار" autocomplete="off" spellcheck="false">
+        <select class="modal-select" id="ttsVoice" aria-label="نوع صدای کردیش">
+          <option value="sorani_986">صدای زن ۱</option>
+          <option value="sorani_993">صدای زن ۲</option>
+          <option value="sorani_1">صدای مرد ۱</option>
+          <option value="sorani_2">صدای مرد ۲</option>
+        </select>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="ttsSave">ذخیره کلید</button>
+        <button type="button" class="btn btn-outline btn-sm" id="ttsClear">حذف کلید</button>
+      </div>
+      <p class="modal-note" id="ttsStatus"></p>
+    </div>
+    <label class="modal-label">صدای گوشی (آفلاین)</label>
     <p class="modal-note" id="voiceNote">صدایی که برای خواندن کردی استفاده می‌شود را اینجا انتخاب کن. اگر «خودکار» را بگذاری، برنامه خودش بهترین صدای کردی روی گوشی را برمی‌دارد.</p>
     <label class="modal-label" for="voiceSelect">صدا</label>
     <select id="voiceSelect" class="modal-select"></select>
@@ -1264,7 +1286,7 @@ function addDays(d, n) {
   return x;
 }
 function defaultState() {
-  return { theme: null, voiceURI: "", score: 0, activity: {}, lessons: {}, srs: {}, stats: { mcq: 0, match: 0, blanks: 0, review: 0 } };
+  return { theme: null, voiceURI: "", ttsKey: "", ttsVoice: "", score: 0, activity: {}, lessons: {}, srs: {}, stats: { mcq: 0, match: 0, blanks: 0, review: 0 } };
 }
 function loadState() {
   const base = defaultState();
@@ -1276,6 +1298,8 @@ function loadState() {
     return {
       theme: (p.theme === "dark" || p.theme === "light") ? p.theme : null,
       voiceURI: (typeof p.voiceURI === "string") ? p.voiceURI : "",
+      ttsKey: (typeof p.ttsKey === "string") ? p.ttsKey : "",
+      ttsVoice: (typeof p.ttsVoice === "string") ? p.ttsVoice : "",
       score: (typeof p.score === "number" && isFinite(p.score)) ? p.score : 0,
       activity: (p.activity && typeof p.activity === "object") ? p.activity : {},
       lessons: (p.lessons && typeof p.lessons === "object") ? p.lessons : {},
@@ -1476,7 +1500,61 @@ function pickKurdishVoice() {
   };
   return list.slice().sort(function (a, b) { return rank(a) - rank(b); })[0];
 }
+/* ============================================================
+   صدای کردیش TTS (آنلاین، از kurdishtts.com با واسطهٔ خودمان)
+   ============================================================ */
+const TTS_PROXY = "https://kurdi-sorani-v13-8y49qp-preview.freebuff.site/api/tts";
+let onlineAudio = null;
+function onlineTtsReady() { return !!(state.ttsKey && state.ttsKey.trim()); }
+function stopAudio() {
+  if (onlineAudio) { try { onlineAudio.pause(); } catch (e) { /* بی‌اهمیت */ } onlineAudio = null; }
+}
+function speakOnline(text, btn) {
+  try { window.speechSynthesis.cancel(); } catch (e) { /* بی‌اهمیت */ }
+  const clean = function () { if (btn) btn.classList.remove("speaking"); };
+  if (btn) {
+    $$(".speak-btn.speaking").forEach(function (b) { b.classList.remove("speaking"); });
+    btn.classList.add("speaking");
+  }
+  stopAudio();
+  fetch(TTS_PROXY, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-api-key": state.ttsKey.trim() },
+    body: JSON.stringify({ text: text, speaker_id: state.ttsVoice || "sorani_986" })
+  }).then(function (r) {
+    const ct = r.headers.get("content-type") || "";
+    if (!r.ok || ct.indexOf("audio") !== 0) {
+      return r.text().then(function (t) { throw { status: r.status, msg: t }; });
+    }
+    return r.blob();
+  }).then(function (blob) {
+    const url = URL.createObjectURL(blob);
+    onlineAudio = new Audio(url);
+    const done = function () { clean(); URL.revokeObjectURL(url); };
+    onlineAudio.onended = done;
+    onlineAudio.onerror = function () { done(); toast("پخش صدا ممکن نشد."); };
+    const p = onlineAudio.play();
+    if (p && p.catch) p.catch(function () { clean(); toast("مرورگر اجازهٔ پخش صدا نداد. دوباره دکمه را بزن."); });
+    setTimeout(clean, 15000);
+  }).catch(function (err) {
+    clean();
+    const st = err && err.status;
+    if (st === 401 || st === 403) toast("کلید کردیش TTS درست نیست. کلید را از kurdishtts.com دوباره بگیر و در پنجرهٔ صدا بگذار.");
+    else if (st === 402 || st === 429) toast("سهم رایگان کردیش TTS تمام شد.");
+    else if (st === 400) toast("این متن را کردیش TTS نتوانست بخواند.");
+    else toast("به کردیش TTS وصل نشدم. اینترنت را چک کن و دوباره امتحان کن.");
+  });
+}
+function refreshTtsStatus() {
+  const input = $("#ttsKey"), sel = $("#ttsVoice"), status = $("#ttsStatus");
+  if (input) input.value = state.ttsKey || "";
+  if (sel) sel.value = state.ttsVoice || "sorani_986";
+  if (status) status.textContent = onlineTtsReady()
+    ? "کلید ذخیره شد. برنامه حالا کردی را با صدای کردیش TTS می‌خواند."
+    : "کلیدی ذخیره نشده؛ برنامه از صدای گوشی استفاده می‌کند.";
+}
 function speak(text, btn) {
+  if (onlineTtsReady()) { speakOnline(text, btn); return; }
   if (!speechSupported()) {
     toast("مرورگر شما از تلفظ صوتی پشتیبانی نمی‌کند. می‌توانی تلفظ را از روی نوشتهٔ لاتین بخوانی.");
     return;
@@ -1503,6 +1581,7 @@ function speak(text, btn) {
   }
 }
 function speakNow(text, btn) {
+  stopAudio();
   try {
     const synth = window.speechSynthesis;
     synth.cancel();
@@ -2355,6 +2434,7 @@ function init() {
   if (voiceBtn) {
     voiceBtn.addEventListener("click", function () {
       if (!voiceModal) return;
+      refreshTtsStatus();
       populateVoiceSelect();
       voiceModal.hidden = false;
       if (voiceSelect) voiceSelect.focus();
@@ -2373,6 +2453,25 @@ function init() {
     if (!voices.length) startVoicePolling();
     speak("سڵاو، چۆنی؟", null);
   });
+  const ttsSave = $("#ttsSave"), ttsClear = $("#ttsClear"), ttsKey = $("#ttsKey"), ttsVoice = $("#ttsVoice");
+  if (ttsSave && ttsKey) ttsSave.addEventListener("click", function () {
+    state.ttsKey = ttsKey.value.trim();
+    if (ttsVoice) state.ttsVoice = ttsVoice.value || "sorani_986";
+    saveState();
+    refreshTtsStatus();
+    toast(onlineTtsReady() ? "کلید ذخیره شد. حالا «امتحان صدا» را بزن." : "کلید خالی است.");
+  });
+  if (ttsClear) ttsClear.addEventListener("click", function () {
+    state.ttsKey = "";
+    saveState();
+    refreshTtsStatus();
+    toast("کلید حذف شد. برنامه دوباره از صدای گوشی استفاده می‌کند.");
+  });
+  if (ttsVoice) ttsVoice.addEventListener("change", function () {
+    state.ttsVoice = ttsVoice.value || "sorani_986";
+    saveState();
+  });
+  refreshTtsStatus();
   const voiceRetry = $("#voiceRetry");
   if (voiceRetry) voiceRetry.addEventListener("click", function () {
     if (voicePollTimer) { clearInterval(voicePollTimer); voicePollTimer = null; }
