@@ -499,6 +499,18 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
 .reset-zone p{margin:0;color:var(--muted);font-size:.82rem}
 
 /* ---------- پیام و ذرات ---------- */
+.topbar-actions{display:flex;align-items:center;gap:8px;flex:none}
+.modal{position:fixed;inset:0;z-index:250;background:rgba(10,16,13,.55);display:grid;place-items:center;padding:18px}
+.modal[hidden]{display:none}
+.modal-card{width:min(100%,440px);max-height:86vh;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:22px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.32)}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.modal-head h2{font-size:1.15rem;margin:0}
+.modal-head .icon-btn{width:38px;height:38px;border-radius:12px}
+.modal-note{color:var(--muted);font-size:.86rem;line-height:1.9;margin:0 0 14px}
+.modal-label{display:block;font-size:.8rem;font-weight:700;color:var(--muted);margin-bottom:6px}
+.modal-select{width:100%;padding:11px 12px;border-radius:13px;border:1.5px solid var(--border);background:var(--surface-2);color:var(--text);font-family:inherit;font-size:.9rem;margin-bottom:16px}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap}
+.modal-actions .btn{flex:1 1 auto}
 .toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,18px);z-index:300;max-width:min(92vw,460px);background:#1d2a22;color:#f7f3e8;padding:11px 17px;border-radius:15px;font-size:.86rem;font-weight:600;line-height:1.8;box-shadow:0 16px 36px rgba(0,0,0,.28);opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;text-align:center}
 [data-theme="dark"] .toast{background:#f4f1e8;color:#1d2a22}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -601,7 +613,10 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
       <div class="search-results" id="searchResults" role="listbox" hidden></div>
     </div>
 
-    <button type="button" class="icon-btn" id="themeToggle" aria-label="تغییر حالت روشن و تاریک"></button>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" id="voiceToggle" aria-label="انتخاب صدای کردی" title="انتخاب صدای کردی"></button>
+      <button type="button" class="icon-btn" id="themeToggle" aria-label="تغییر حالت روشن و تاریک"></button>
+    </div>
   </div>
 </header>
 
@@ -617,6 +632,22 @@ main{padding-block:28px 56px;min-height:68vh;outline:none}
     <p>همه‌چیز روی دستگاه شما می‌ماند. پیشرفت فقط در همین مرورگر ذخیره می‌شود.</p>
   </div>
 </footer>
+
+<div class="modal" id="voiceModal" role="dialog" aria-modal="true" aria-labelledby="voiceModalTitle" hidden>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="voiceModalTitle">انتخاب صدا</h2>
+      <button type="button" class="icon-btn" id="voiceClose" aria-label="بستن">×</button>
+    </div>
+    <p class="modal-note">صدایی که برای خواندن کردی استفاده می‌شود را اینجا انتخاب کن. اگر «خودکار» را بگذاری، برنامه خودش بهترین صدای کردی روی گوشی را برمی‌دارد.</p>
+    <label class="modal-label" for="voiceSelect">صدا</label>
+    <select id="voiceSelect" class="modal-select"></select>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-primary" id="voiceTest">امتحان صدا</button>
+      <button type="button" class="btn btn-outline" id="voiceCloseBtn">بستن</button>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -1232,7 +1263,7 @@ function addDays(d, n) {
   return x;
 }
 function defaultState() {
-  return { theme: null, score: 0, activity: {}, lessons: {}, srs: {}, stats: { mcq: 0, match: 0, blanks: 0, review: 0 } };
+  return { theme: null, voiceURI: "", score: 0, activity: {}, lessons: {}, srs: {}, stats: { mcq: 0, match: 0, blanks: 0, review: 0 } };
 }
 function loadState() {
   const base = defaultState();
@@ -1243,6 +1274,7 @@ function loadState() {
     if (!p || typeof p !== "object") return base;
     return {
       theme: (p.theme === "dark" || p.theme === "light") ? p.theme : null,
+      voiceURI: (typeof p.voiceURI === "string") ? p.voiceURI : "",
       score: (typeof p.score === "number" && isFinite(p.score)) ? p.score : 0,
       activity: (p.activity && typeof p.activity === "object") ? p.activity : {},
       lessons: (p.lessons && typeof p.lessons === "object") ? p.lessons : {},
@@ -1342,7 +1374,38 @@ function isKurdishVoice(v) {
   if (/voxsherpa|homam/i.test(name)) return true;
   return /kurd|sorani|kurmanji|badini|کورد|سۆرانی|کرمانج|بادینی/i.test(name);
 }
+function selectedVoice() {
+  if (!state.voiceURI) return null;
+  for (let i = 0; i < voices.length; i++) {
+    if ((voices[i].voiceURI || voices[i].name) === state.voiceURI) return voices[i];
+  }
+  return null;
+}
+function populateVoiceSelect() {
+  const sel = $("#voiceSelect");
+  if (!sel) return;
+  refreshVoices();
+  let html = "";
+  if (!voices.length) {
+    html = '<option value="">هیچ صدایی روی این گوشی پیدا نشد</option>';
+  } else {
+    const kurd = voices.filter(isKurdishVoice);
+    const others = voices.filter(function (v) { return !isKurdishVoice(v); });
+    const opt = function (v) {
+      const id = v.voiceURI || v.name;
+      return '<option value="' + esc(id) + '">' + esc((v.name || "صدا") + (v.lang ? " — " + v.lang : "")) + '</option>';
+    };
+    html += '<option value="">خودکار (بهترین صدای کردی)</option>';
+    if (kurd.length) html += '<optgroup label="صدای کردی">' + kurd.map(opt).join("") + '</optgroup>';
+    if (others.length) html += '<optgroup label="صداهای دیگر">' + others.map(opt).join("") + '</optgroup>';
+  }
+  sel.innerHTML = html;
+  sel.value = state.voiceURI || "";
+  if (sel.value !== (state.voiceURI || "")) sel.value = "";
+}
 function pickKurdishVoice() {
+  const chosen = selectedVoice();
+  if (chosen) return chosen;
   const list = voices.filter(isKurdishVoice);
   if (!list.length) return null;
   const rank = function (v) {
@@ -2229,6 +2292,31 @@ function init() {
       applyTheme(next);
     });
   }
+  const voiceBtn = $("#voiceToggle");
+  if (voiceBtn) voiceBtn.innerHTML = icon("volume");
+  const voiceModal = $("#voiceModal"), voiceSelect = $("#voiceSelect");
+  const closeVoice = function () { if (voiceModal) voiceModal.hidden = true; };
+  if (voiceBtn) {
+    voiceBtn.addEventListener("click", function () {
+      if (!voiceModal) return;
+      populateVoiceSelect();
+      voiceModal.hidden = false;
+      if (voiceSelect) voiceSelect.focus();
+    });
+  }
+  if (voiceSelect) {
+    voiceSelect.addEventListener("change", function () {
+      state.voiceURI = voiceSelect.value || "";
+      saveState();
+      toast(state.voiceURI ? "صدا ذخیره شد." : "حالت خودکار انتخاب شد.");
+    });
+  }
+  const voiceTest = $("#voiceTest");
+  if (voiceTest) voiceTest.addEventListener("click", function () { speak("سڵاو، چۆنی؟", null); });
+  const voiceClose = $("#voiceClose"), voiceCloseBtn = $("#voiceCloseBtn");
+  if (voiceClose) voiceClose.addEventListener("click", closeVoice);
+  if (voiceCloseBtn) voiceCloseBtn.addEventListener("click", closeVoice);
+  if (voiceModal) voiceModal.addEventListener("click", function (e) { if (e.target === voiceModal) closeVoice(); });
   if (speechSupported()) {
     refreshVoices();
     try { window.speechSynthesis.addEventListener("voiceschanged", refreshVoices); } catch (e) { /* بی‌اهمیت */ }
@@ -2270,7 +2358,12 @@ function init() {
     }
   });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { closeSearch(); return; }
+    if (e.key === "Escape") {
+      closeSearch();
+      const vm = $("#voiceModal");
+      if (vm && !vm.hidden) vm.hidden = true;
+      return;
+    }
     const t = e.target;
     const typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
     if (e.key === "/" && !typing) {
